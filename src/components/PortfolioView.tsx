@@ -175,14 +175,24 @@ export const PortfolioView: React.FC<PortfolioViewProps> = ({
               <span>{uploading ? 'Processing...' : 'Replace CSV'}</span>
             </button>
 
-            <a
-              href="/api/requests/export"
-              download="marketing_requests.csv"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Export CSV</span>
-            </a>
+            {Object.keys(plans).length > 0 ? (
+              <a
+                href="/api/analysis/export"
+                download="allocore_budget_analysis.csv"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export Analysis ({Object.keys(plans).length})</span>
+              </a>
+            ) : (
+              <span
+                title="Run the AI agent on at least one campaign to export analysis CSV"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-400 bg-slate-50 border border-slate-200 rounded-lg whitespace-nowrap shrink-0 cursor-not-allowed"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export Analysis (.csv)</span>
+              </span>
+            )}
           </div>
         </div>
 

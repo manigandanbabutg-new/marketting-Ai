@@ -1,8 +1,8 @@
 import {
-  FunctionDeclaration,
   GoogleGenAI,
   Type,
   type Content,
+  type FunctionDeclaration,
   type Part,
 } from '@google/genai';
 import type {

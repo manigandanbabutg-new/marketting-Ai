@@ -1,4 +1,11 @@
-import type { ClientRequest, PrimaryObjective, ProtectedMetricName } from '../types/marketing.ts';
+import type {
+  CampaignActionPlan,
+  ClientRequest,
+  EvaluationReport,
+  HumanApprovalRecord,
+  PrimaryObjective,
+  ProtectedMetricName,
+} from '../types/marketing.ts';
 
 const OBJECTIVES: Set<PrimaryObjective> = new Set([
   'Fulfilled Orders',
@@ -248,3 +255,207 @@ export function serializeMarketingRequestsCsv(requests: ClientRequest[]): string
 
   return [header, ...lines].join('\n');
 }
+
+export function serializeAnalysisReportCsv(
+  plans: CampaignActionPlan[],
+  evaluations: Record<string, EvaluationReport>,
+  approvals: Record<string, HumanApprovalRecord> = {}
+): string {
+  const header = [
+    'campaign_id',
+    'campaign_name',
+    'objective',
+    'success_event',
+    'client_budget_usd',
+    'record_type',
+    'ad_or_test_id',
+    'placement_name',
+    'channel',
+    'creative_version',
+    'market',
+    'decision_action',
+    'allocated_budget_usd',
+    'budget_share_pct',
+    'expected_outcomes',
+    'expected_cpa_usd',
+    'observed_protected_metric_pct',
+    'protected_metric_rule',
+    'evaluator_verdict',
+    'approval_status',
+    'analysis_rationale_and_evidence',
+  ].join(',');
+
+  const rows: string[] = [header];
+
+  for (const plan of plans) {
+    const ev = evaluations[plan.campaignId];
+    const ap = approvals[plan.campaignId];
+    const evalLabel = ev
+      ? `${ev.overallPassed ? 'PASSED' : 'FAILED'} (${ev.complianceScorePct}%)`
+      : 'PENDING';
+    const approvalLabel = ap ? ap.status.toUpperCase() : 'PENDING_REVIEW';
+    const totalBudget = plan.clientUnderstanding.totalBudgetUsd;
+
+    // 1. Funded Ad Allocations
+    for (const alloc of plan.allocations) {
+      rows.push(
+        [
+          plan.campaignId,
+          plan.campaignName,
+          plan.clientUnderstanding.objective,
+          plan.clientUnderstanding.successEvent,
+          totalBudget,
+          'FUNDED_ALLOCATION',
+          alloc.adId,
+          alloc.adName,
+          alloc.channel,
+          alloc.creativeVersion,
+          alloc.market,
+          alloc.recommendedAction.toUpperCase(),
+          alloc.allocatedBudgetUsd,
+          alloc.budgetSharePct,
+          alloc.expectedOutcomes,
+          alloc.expectedCpaUsd,
+          alloc.observedProtectedMetricPct,
+          plan.clientUnderstanding.protectedMetricRule,
+          evalLabel,
+          approvalLabel,
+          `${alloc.rationale} | Evidence: ${alloc.evidenceCitations}`,
+        ]
+          .map(escapeCsvCell)
+          .join(',')
+      );
+    }
+
+    // 2. Unallocated Reserve
+    const reserveShare =
+      totalBudget > 0 ? Number(((plan.unallocatedReserveUsd / totalBudget) * 100).toFixed(1)) : 0;
+    rows.push(
+      [
+        plan.campaignId,
+        plan.campaignName,
+        plan.clientUnderstanding.objective,
+        plan.clientUnderstanding.successEvent,
+        totalBudget,
+        'UNALLOCATED_RESERVE',
+        `${plan.campaignId}-RESERVE`,
+        'Held Unallocated Budget',
+        'Reserve',
+        'N/A',
+        'All',
+        'HOLD_UNALLOCATED',
+        plan.unallocatedReserveUsd,
+        reserveShare,
+        0,
+        0,
+        0,
+        plan.clientUnderstanding.protectedMetricRule,
+        evalLabel,
+        approvalLabel,
+        plan.unallocatedReason,
+      ]
+        .map(escapeCsvCell)
+        .join(',')
+    );
+
+    // 3. Excluded Segments (Click Traps & Guardrail Breaches)
+    for (const seg of plan.rejectedSegments) {
+      rows.push(
+        [
+          plan.campaignId,
+          plan.campaignName,
+          plan.clientUnderstanding.objective,
+          plan.clientUnderstanding.successEvent,
+          totalBudget,
+          'EXCLUDED_SEGMENT',
+          seg.adId,
+          seg.adName,
+          'Excluded',
+          seg.creativeVersion,
+          seg.market,
+          `REJECT_${seg.reasonCategory.toUpperCase()}`,
+          0,
+          0,
+          seg.actualOutcomes,
+          0,
+          seg.observedProtectedMetricPct,
+          plan.clientUnderstanding.protectedMetricRule,
+          evalLabel,
+          approvalLabel,
+          `${seg.clicks} clicks -> ${seg.actualOutcomes} outcomes. ${seg.explanation}`,
+        ]
+          .map(escapeCsvCell)
+          .join(',')
+      );
+    }
+
+    // 4. Smart Testing Proposals
+    for (const test of plan.smartTests) {
+      rows.push(
+        [
+          plan.campaignId,
+          plan.campaignName,
+          plan.clientUnderstanding.objective,
+          plan.clientUnderstanding.successEvent,
+          totalBudget,
+          'SMART_TEST',
+          test.testId,
+          `Smart Test (${test.targetCreativeVersion})`,
+          'Experiment',
+          test.targetCreativeVersion,
+          test.targetMarket,
+          'RUN_CONTROLLED_TEST',
+          test.suggestedTestBudgetUsd,
+          totalBudget > 0
+            ? Number(((test.suggestedTestBudgetUsd / totalBudget) * 100).toFixed(1))
+            : 0,
+          0,
+          0,
+          0,
+          plan.clientUnderstanding.protectedMetricRule,
+          evalLabel,
+          approvalLabel,
+          `Hypothesis: ${test.hypothesis} | Change: ${test.creativeChange} | Stop-Loss: ${test.stopLossCondition}`,
+        ]
+          .map(escapeCsvCell)
+          .join(',')
+      );
+    }
+
+    // 5. Evaluator Summary Row
+    if (ev) {
+      rows.push(
+        [
+          plan.campaignId,
+          plan.campaignName,
+          plan.clientUnderstanding.objective,
+          plan.clientUnderstanding.successEvent,
+          totalBudget,
+          'EVALUATOR_AUDIT',
+          `${plan.campaignId}-AUDIT`,
+          'Automated Plan Verification',
+          'Governance',
+          'All',
+          'All',
+          ev.overallPassed ? 'AUDIT_PASSED' : 'AUDIT_FAILED',
+          plan.totalAllocatedUsd,
+          totalBudget > 0
+            ? Number(((plan.totalAllocatedUsd / totalBudget) * 100).toFixed(1))
+            : 0,
+          plan.projectedOutcomes,
+          plan.projectedBlendedCpaUsd,
+          0,
+          plan.clientUnderstanding.protectedMetricRule,
+          evalLabel,
+          approvalLabel,
+          ev.auditorSummary,
+        ]
+          .map(escapeCsvCell)
+          .join(',')
+      );
+    }
+  }
+
+  return rows.join('\n');
+}
+

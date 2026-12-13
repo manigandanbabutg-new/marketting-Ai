@@ -212,13 +212,20 @@ export const AgentWorkspaceView: React.FC<AgentWorkspaceViewProps> = ({
                   <UserCheck className="w-3.5 h-3.5" />
                   <span>Review &amp; Approve</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={downloadActionPlanMarkdown}
+                <a
+                  href={`/api/analysis/export?campaignId=${encodeURIComponent(plan.campaignId)}`}
+                  download={`${plan.campaignId}_budget_analysis.csv`}
                   className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>Export</span>
+                  <span>Export Analysis (.csv)</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={downloadActionPlanMarkdown}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-500 hover:text-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                >
+                  <span>.md</span>
                 </button>
               </>
             )}

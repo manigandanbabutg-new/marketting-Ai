@@ -32,7 +32,11 @@ import type {
   TrackedExperiment,
   WhatIfSimulationRequest,
 } from './src/types/marketing.ts';
-import { parseMarketingRequestsCsv, serializeMarketingRequestsCsv } from './src/utils/csvParser.ts';
+import {
+  parseMarketingRequestsCsv,
+  serializeAnalysisReportCsv,
+  serializeMarketingRequestsCsv,
+} from './src/utils/csvParser.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -180,6 +184,33 @@ app.get('/api/requests/sample', (_req, res) => {
   const csv = serializeMarketingRequestsCsv(sample);
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="marketing_requests_sample.csv"');
+  res.send(csv);
+});
+
+app.get('/api/analysis/export', (req, res) => {
+  const campaignId = String(req.query.campaignId || '').trim();
+  const plansToExport = campaignId
+    ? [generatedPlans.get(campaignId)].filter((p): p is CampaignActionPlan => Boolean(p))
+    : Array.from(generatedPlans.values());
+
+  if (plansToExport.length === 0) {
+    res.status(400).json({
+      error: campaignId
+        ? `No analysis generated yet for ${campaignId}. Run the AI agent first.`
+        : 'No campaigns analyzed yet. Run the AI agent on at least one campaign first.',
+    });
+    return;
+  }
+
+  const evalsObj = Object.fromEntries(evaluationReports.entries());
+  const approvalsObj = Object.fromEntries(approvalRecords.entries());
+  const csv = serializeAnalysisReportCsv(plansToExport, evalsObj, approvalsObj);
+  const filename = campaignId
+    ? `${campaignId}_budget_analysis.csv`
+    : 'allocore_budget_analysis.csv';
+
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   res.send(csv);
 });
 
@@ -728,7 +759,9 @@ app.post('/api/evaluate/batch', async (req, res) => {
 });
 
 async function startServer() {
-  const isProd = process.env.NODE_ENV === 'production';
+  const isProd =
+    process.env.NODE_ENV === 'production' ||
+    process.env.npm_lifecycle_event === 'start';
 
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');

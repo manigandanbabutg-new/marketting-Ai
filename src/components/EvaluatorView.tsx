@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Download,
   Play,
   ShieldCheck,
   XCircle,
@@ -228,10 +229,18 @@ export const EvaluatorView: React.FC<EvaluatorViewProps> = ({
       {/* Evaluated Portfolio Ledger */}
       {(batchResults.length > 0 || evaluatedList.length > 0) && (
         <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200">
+          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
             <h3 className="text-base font-semibold text-slate-900">
               Evaluated Campaigns Ledger ({evaluatedList.length})
             </h3>
+            <a
+              href="/api/analysis/export"
+              download="allocore_budget_analysis.csv"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export Analysis (.csv)</span>
+            </a>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
